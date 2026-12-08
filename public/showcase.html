@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Showcase &amp; Archive — MIDI FLIP</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    details.archive-drawer {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+
+    details.archive-drawer summary {
+      padding: 18px 24px;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-weight: 700;
+      transition: background 0.15s ease;
+    }
+
+    details.archive-drawer summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.archive-drawer summary:hover {
+      background: rgba(130, 224, 196, 0.06);
+    }
+
+    .drawer-chevron {
+      font-size: 0.78rem;
+      color: var(--mint);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    details.archive-drawer[open] .drawer-chevron::after {
+      content: " — Collapse";
+    }
+
+    details.archive-drawer:not([open]) .drawer-chevron::after {
+      content: " — Expand";
+    }
+
+    .drawer-body {
+      padding: 20px 24px 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="nav-logo">MIDI <em>FLIP</em></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="challenge.html">Challenge</a>
+        <a href="guidelines.html">Guidelines</a>
+        <a href="showcase.html" class="active-link">Showcase</a>
+        <a href="daws.html">DAWs</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-container">
+    <div class="panel" style="margin-bottom: 44px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+        <div>
+          <span class="eyebrow" style="color: var(--mint); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;">Currently Active</span>
+          <h2 id="live-version-title" style="font-size: 1.4rem; font-weight: 900; margin-top: 4px;">Loading active round...</h2>
+          <p id="live-version-sub" style="color: var(--text-muted); font-size: 0.86rem; margin-top: 4px;">Fetching latest version from server...</p>
+        </div>
+        <a href="challenge.html" class="btn btn-primary">Submit Your Flip</a>
+      </div>
+
+      <div style="margin-top: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+          <span style="font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mint);">
+            Submitted So Far (<span id="participant-count">0</span>)
+          </span>
+          <span style="font-size: 0.78rem; color: var(--text-muted);">
+            Audio files stay hidden until the next round drops
+          </span>
+        </div>
+        <div id="participants-list" style="display: flex; flex-wrap: wrap; gap: 10px;">
+          <span style="color: var(--text-muted); font-size: 0.85rem;">Loading roster...</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-heading">
+      <span class="eyebrow">Recent Showcase</span>
+      <h1>Last 5 Flips</h1>
+      <p>Listen to how producers flipped the five most recent prompts and grab their original starter <code>.mid</code> files.</p>
+    </div>
+
+    <div id="recent-archive-container">
+      <p style="color: var(--text-muted);">Loading recent flips...</p>
+    </div>
+
+    <div id="older-archive-section" style="display: none; margin-top: 56px;">
+      <div class="section-heading" style="margin-bottom: 20px;">
+        <span class="eyebrow">Vault</span>
+        <h1>Older Flips Archive</h1>
+        <p>Click any past round below to expand its prompt, starter MIDI download, and student submissions.</p>
+      </div>
+      <div id="older-archive-container"></div>
+    </div>
+  </main>
+
+  <footer class="bottom-bar">
+    <div class="bottom-bar-inner">
+      ANY DAW. ANY STYLE. FIXED LOOP, INFINITE POSSIBILITIES <span class="bar-sep">//</span> FREDDIE FORSYTH
+    </div>
+  </footer>
+
+  <script>
+    function renderTrackCard(sub) {
+      return `
+        <div class="track-card" style="background: var(--panel-dark);">
+          <div class="track-meta">
+            <span class="badge">${sub.roundLabel}</span>
+            <span style="font-size: 0.75rem; color: var(--text-muted);">${sub.dawUsed}</span>
+          </div>
+          <h3 class="track-title">${sub.trackTitle}</h3>
+          <p class="track-artist">Produced by ${sub.studentName}</p>
+          ${sub.isFile
+            ? `<audio controls src="${sub.audioUrl}"></audio>`
+            : `<a href="${sub.audioUrl}" target="_blank" class="btn btn-full">Listen to Track</a>`
+          }
+        </div>
+      `;
+    }
+
+    function renderFullRoundCard(round, featuredSubmissions) {
+      const roundSubs = featuredSubmissions.filter(s => s.roundId === round.id);
+      const hasMidi = round.type === 'MIDI' && round.midiUrl;
+
+      return `
+        <div class="panel" style="margin-bottom: 28px;">
+          <div class="panel-header" style="flex-wrap: wrap;">
+            <div>
+              <span class="rule-number">${round.roundLabel} // ${round.type} ONLY • ${round.bpm}</span>
+              <h2 style="font-size: 1.4rem;">${round.title}</h2>
+            </div>
+            ${hasMidi
+              ? `<a href="${round.midiUrl}" class="btn btn-primary" download>Download ${round.midiName}</a>`
+              : `<span class="badge">Genre Prompt Only</span>`
+            }
+          </div>
+
+          <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.6; margin-bottom: 22px;">
+            ${round.description}
+          </p>
+
+          <h3 style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mint); margin-bottom: 14px;">
+            Unlocked Flips (${roundSubs.length})
+          </h3>
+
+          ${roundSubs.length > 0
+            ? `<div class="three-col-grid">${roundSubs.map(renderTrackCard).join('')}</div>`
+            : `<p style="color: var(--text-muted); font-size: 0.84rem;">No tracks were submitted for this round.</p>`
+          }
+        </div>
+      `;
+    }
+
+    function renderCollapsedRoundDrawer(round, featuredSubmissions) {
+      const roundSubs = featuredSubmissions.filter(s => s.roundId === round.id);
+      const hasMidi = round.type === 'MIDI' && round.midiUrl;
+
+      return `
+        <details class="archive-drawer">
+          <summary>
+            <div>
+              <span style="color: var(--mint); font-size: 0.78rem; margin-right: 10px;">${round.roundLabel}</span>
+              <span>${round.title}</span>
+              <span style="color: var(--text-muted); font-size: 0.8rem; font-weight: 500; margin-left: 10px;">
+                (${round.type} Only • ${roundSubs.length} ${roundSubs.length === 1 ? 'Flip' : 'Flips'})
+              </span>
+            </div>
+            <span class="drawer-chevron">View Round</span>
+          </summary>
+
+          <div class="drawer-body">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 20px;">
+              <p style="color: var(--text-muted); font-size: 0.88rem; line-height: 1.6; max-width: 680px;">
+                ${round.description}
+              </p>
+              ${hasMidi
+                ? `<a href="${round.midiUrl}" class="btn btn-primary" download>Download ${round.midiName}</a>`
+                : `<span class="badge">Genre Prompt Only</span>`
+              }
+            </div>
+
+            ${roundSubs.length > 0
+              ? `<div class="three-col-grid">${roundSubs.map(renderTrackCard).join('')}</div>`
+              : `<p style="color: var(--text-muted); font-size: 0.84rem;">No tracks were submitted for this round.</p>`
+            }
+          </div>
+        </details>
+      `;
+    }
+
+    async function loadShowcase() {
+      try {
+        const res = await fetch('/api/state', { cache: 'no-store' });
+        const data = await res.json();
+
+        const currentRound = data.currentRound;
+        const pastRounds = data.pastRounds || [];
+        const featuredSubmissions = data.featuredSubmissions || [];
+        const activeParticipants = data.activeParticipants || [];
+
+        document.getElementById('live-version-title').textContent =
+          `${currentRound.roundLabel}: ${currentRound.title}`;
+        document.getElementById('live-version-sub').textContent =
+          `Format: ${currentRound.type} Only • Suggested BPM: ${currentRound.bpm}`;
+
+        const rosterEl = document.getElementById('participants-list');
+        document.getElementById('participant-count').textContent = activeParticipants.length;
+
+        if (activeParticipants.length === 0) {
+          rosterEl.innerHTML = '<span style="color: var(--text-muted); font-size: 0.85rem;">No flips turned in yet—be the first on the board!</span>';
+        } else {
+          rosterEl.innerHTML = activeParticipants.map(p => `
+            <span style="background: var(--panel-dark); border: 1px solid rgba(130, 224, 196, 0.3); padding: 6px 12px; border-radius: 4px; font-size: 0.82rem; color: var(--text-main);">
+              <strong>${p.studentName}</strong> <span style="color: var(--text-muted);">(${p.dawUsed})</span>
+            </span>
+          `).join('');
+        }
+
+        const recentContainer = document.getElementById('recent-archive-container');
+        const olderSection = document.getElementById('older-archive-section');
+        const olderContainer = document.getElementById('older-archive-container');
+
+        if (pastRounds.length === 0) {
+          recentContainer.innerHTML = `
+            <div class="panel">
+              <p style="color: var(--text-muted); font-size: 0.9rem;">
+                <strong>${currentRound.roundLabel}</strong> is still underway! Once the next round launches, all tracks from this round will unlock here to listen to.
+              </p>
+            </div>
+          `;
+          olderSection.style.display = 'none';
+          return;
+        }
+
+        const recentFive = pastRounds.slice(0, 5);
+        const olderVault = pastRounds.slice(5);
+
+        recentContainer.innerHTML = recentFive
+          .map(round => renderFullRoundCard(round, featuredSubmissions))
+          .join('');
+
+        if (olderVault.length > 0) {
+          olderSection.style.display = 'block';
+          olderContainer.innerHTML = olderVault
+            .map(round => renderCollapsedRoundDrawer(round, featuredSubmissions))
+            .join('');
+        } else {
+          olderSection.style.display = 'none';
+        }
+
+      } catch (err) {
+        document.getElementById('live-version-title').textContent = 'Offline Preview Mode';
+        document.getElementById('live-version-sub').textContent =
+          'Start the Node server (node server.js) to load live rounds, participant rosters, and past flips.';
+      }
+    }
+
+    loadShowcase();
+  </script>
+
+</body>
+</html>

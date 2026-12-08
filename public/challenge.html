@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Challenge — MIDI FLIP</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="nav-logo">MIDI <em>FLIP</em></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="challenge.html" class="active-link">Challenge</a>
+        <a href="guidelines.html">Guidelines</a>
+        <a href="showcase.html">Showcase</a>
+        <a href="daws.html">DAWs</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-container">
+    <div class="section-heading">
+      <span class="eyebrow">Active Biweekly Prompt</span>
+      <h1 id="round-heading">Loading Challenge...</h1>
+      <p>Build a complete track around this round's constraint in any DAW before the two-week clock runs out.</p>
+    </div>
+
+    <div class="challenge-grid">
+      <!-- Left: Dynamic Prompt Details + Submitted Roster -->
+      <div>
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Prompt Brief</h2>
+            <span class="badge" id="round-type-badge">Loading</span>
+          </div>
+          <p id="round-desc" style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.65;">
+            Loading prompt details...
+          </p>
+
+          <div class="spec-box">
+            <div class="spec-item">
+              <span>Constraint</span>
+              <strong id="spec-file">—</strong>
+            </div>
+            <div class="spec-item">
+              <span>Suggested BPM</span>
+              <strong id="spec-bpm">—</strong>
+            </div>
+            <div class="spec-item">
+              <span>Time Window</span>
+              <strong>14 Days</strong>
+            </div>
+          </div>
+
+          <div class="nav-row">
+            <a href="#" id="download-midi-btn" class="btn btn-primary" download>Download .MID</a>
+            <a href="guidelines.html" class="btn">Read Rules</a>
+            <a href="daws.html" class="btn">Need a Free DAW?</a>
+          </div>
+        </div>
+
+        <!-- LIVE PARTICIPANT ROSTER (NAMES ONLY, AUDIO HIDDEN) -->
+        <div class="panel" style="margin-top: 24px;">
+          <div class="panel-header" style="margin-bottom: 14px; padding-bottom: 12px;">
+            <h2 style="font-size: 1.05rem;">Submitted So Far (<span id="participant-count">0</span>)</h2>
+            <span class="badge">Audio Hidden Until Round Ends</span>
+          </div>
+          <div id="participants-list" style="display: flex; flex-wrap: wrap; gap: 10px;">
+            <span style="color: var(--text-muted); font-size: 0.85rem;">Loading roster...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Submit Track (File Upload OR Link) -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Submit Your Flip</h2>
+        </div>
+        <form id="submit-form">
+          <div class="form-group">
+            <label for="student-name">Producer / Student Name</label>
+            <input type="text" id="student-name" placeholder="e.g. Alex M." required />
+          </div>
+
+          <div class="form-group">
+            <label for="track-title">Track Title</label>
+            <input type="text" id="track-title" placeholder="e.g. Midnight Flip" required />
+          </div>
+
+          <div class="form-group">
+            <label for="daw-used">DAW Used</label>
+            <select id="daw-used">
+              <option>BandLab</option>
+              <option>Soundtrap</option>
+              <option>Audiotool</option>
+              <option>GarageBand</option>
+              <option>FL Studio</option>
+              <option>Ableton Live</option>
+              <option>Logic Pro</option>
+              <option>Other</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Upload Audio File (.MP3, .WAV, .OGG)</label>
+            <label class="file-upload-box" for="audio-file">
+              <input type="file" id="audio-file" accept=".mp3,.wav,.ogg,audio/*" />
+              <span class="file-upload-label" id="file-label">
+                <strong>Click to choose an audio file</strong> or drag &amp; drop here
+              </span>
+            </label>
+          </div>
+
+          <div class="divider-text">— OR PASTE A LINK —</div>
+
+          <div class="form-group">
+            <label for="track-link">Track Link (Google Drive, SoundCloud, BandLab, Soundtrap)</label>
+            <input type="url" id="track-link" placeholder="https://..." />
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-full" style="margin-top: 8px;">Submit Track</button>
+          <div id="submit-status" class="status-banner"></div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer class="bottom-bar">
+    <div class="bottom-bar-inner">
+      ANY DAW. ANY STYLE. FIXED LOOP, INFINITE POSSIBILITIES <span class="bar-sep">//</span> FREDDIE FORSYTH
+    </div>
+  </footer>
+
+  <script>
+    async function loadChallenge() {
+      const res = await fetch('/api/state');
+      const data = await res.json();
+      const { currentRound } = data;
+      const activeParticipants = data.activeParticipants || [];
+
+      document.getElementById('round-heading').textContent = `${currentRound.roundLabel}: ${currentRound.title}`;
+      document.getElementById('round-type-badge').textContent = `${currentRound.type} ONLY ROUND`;
+      document.getElementById('round-desc').textContent = currentRound.description;
+      document.getElementById('spec-file').textContent = currentRound.midiName;
+      document.getElementById('spec-bpm').textContent = currentRound.bpm;
+
+      const dlBtn = document.getElementById('download-midi-btn');
+      if (currentRound.type === 'MIDI' && currentRound.midiUrl) {
+        dlBtn.style.display = 'inline-flex';
+        dlBtn.href = currentRound.midiUrl;
+        dlBtn.textContent = `Download ${currentRound.midiName}`;
+      } else {
+        dlBtn.style.display = 'none';
+      }
+
+      // Render Submitted So Far Roster
+      const rosterEl = document.getElementById('participants-list');
+      document.getElementById('participant-count').textContent = activeParticipants.length;
+
+      if (activeParticipants.length === 0) {
+        rosterEl.innerHTML = '<span style="color: var(--text-muted); font-size: 0.85rem;">No flips submitted yet—be the first!</span>';
+      } else {
+        rosterEl.innerHTML = activeParticipants.map(p => `
+          <span style="background: var(--panel-dark); border: 1px solid rgba(130, 224, 196, 0.3); padding: 6px 12px; border-radius: 4px; font-size: 0.82rem; color: var(--text-main);">
+            <strong>${p.studentName}</strong> <span style="color: var(--text-muted);">(${p.dawUsed})</span>
+          </span>
+        `).join('');
+      }
+    }
+
+    loadChallenge();
+
+    const fileInput = document.getElementById('audio-file');
+    const fileLabel = document.getElementById('file-label');
+    const trackLink = document.getElementById('track-link');
+    const statusBanner = document.getElementById('submit-status');
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length > 0) {
+        fileLabel.innerHTML = 'Selected: <strong>' + fileInput.files[0].name + '</strong>';
+      } else {
+        fileLabel.innerHTML = '<strong>Click to choose an audio file</strong> or drag &amp; drop here';
+      }
+    });
+
+    document.getElementById('submit-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const hasFile = fileInput.files.length > 0;
+      const hasLink = trackLink.value.trim() !== '';
+
+      if (!hasFile && !hasLink) {
+        statusBanner.style.display = 'block';
+        statusBanner.innerHTML = 'Please either <strong>upload an audio file</strong> or <strong>paste a track link</strong>.';
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('studentName', document.getElementById('student-name').value);
+      formData.append('trackTitle', document.getElementById('track-title').value);
+      formData.append('dawUsed', document.getElementById('daw-used').value);
+      if (hasFile) formData.append('audioFile', fileInput.files[0]);
+      if (hasLink) formData.append('trackLink', trackLink.value.trim());
+
+      statusBanner.style.display = 'block';
+      statusBanner.textContent = 'Uploading submission...';
+
+      const res = await fetch('/api/submit', { method: 'POST', body: formData });
+      if (res.ok) {
+        statusBanner.innerHTML = '<strong>Submitted!</strong> Your name is now on the board, and your track will unlock when the next round starts.';
+        e.target.reset();
+        fileLabel.innerHTML = '<strong>Click to choose an audio file</strong> or drag &amp; drop here';
+        loadChallenge(); // Refresh the name list immediately!
+      } else {
+        statusBanner.textContent = 'Something went wrong—please try again.';
+      }
+    });
+  </script>
+
+</body>
+</html>
