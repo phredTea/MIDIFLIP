@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — MIDI FLIP</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="nav-logo">MIDI <em>FLIP</em> // ADMIN</a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="challenge.html">Challenge</a>
+        <a href="showcase.html">Showcase</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-container">
+    <div id="login-box" class="panel" style="max-width: 420px; margin: 40px auto;">
+      <div class="panel-header">
+        <h2>Admin Access</h2>
+        <span class="badge">Locked</span>
+      </div>
+      <form id="login-form">
+        <div class="form-group">
+          <label for="admin-pass">Password</label>
+          <input type="password" id="admin-pass" placeholder="Enter admin password" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Unlock Dashboard</button>
+        <div id="login-error" class="status-banner" style="border-color: #ff6b6b; color: #ff8787;"></div>
+      </form>
+    </div>
+
+    <div id="admin-dashboard" style="display: none;">
+      <div class="section-heading">
+        <span class="eyebrow">Control Panel</span>
+        <h1>Manage Rounds &amp; Submissions</h1>
+        <p>Launch a new biweekly prompt or review submissions for the active round.</p>
+      </div>
+
+      <div class="challenge-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Launch New Flip Round</h2>
+            <span class="badge">Archives Old Round</span>
+          </div>
+          <form id="new-round-form">
+            <div class="form-group">
+              <label for="round-label">Round Number / Label</label>
+              <input type="text" id="round-label" placeholder="e.g. Round 02" required />
+            </div>
+            <div class="form-group">
+              <label for="round-title">Prompt Title</label>
+              <input type="text" id="round-title" placeholder="e.g. Midnight Synth Loop or 90s Boom Bap" required />
+            </div>
+            <div class="form-group">
+              <label for="round-type">Constraint Type</label>
+              <select id="round-type">
+                <option value="MIDI">MIDI Only (.mid file)</option>
+                <option value="GENRE">Genre Only (No file)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="round-bpm">Target / Suggested BPM</label>
+              <input type="text" id="round-bpm" value="Any Tempo" />
+            </div>
+            <div class="form-group">
+              <label for="round-desc">Prompt Brief / Instructions</label>
+              <input type="text" id="round-desc" placeholder="Short description..." required />
+            </div>
+            <div class="form-group" id="midi-upload-group">
+              <label>Upload Starter .MID File</label>
+              <input type="file" id="midi-file" accept=".mid,.midi" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Publish New Round</button>
+            <div id="round-status" class="status-banner"></div>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Active Round</h2>
+            <span class="badge" id="active-type-badge">—</span>
+          </div>
+          <div id="active-round-info" style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.6;">
+            Loading...
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top: 28px;">
+        <div class="panel-header">
+          <h2 id="inbox-heading">Current Round Submissions Inbox</h2>
+          <span class="badge" id="sub-count">0 Active</span>
+        </div>
+        <div id="submissions-list" class="three-col-grid"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="bottom-bar">
+    <div class="bottom-bar-inner">
+      ANY DAW. ANY STYLE. FIXED LOOP, INFINITE POSSIBILITIES <span class="bar-sep">//</span> FREDDIE FORSYTH
+    </div>
+  </footer>
+
+  <script>
+    let savedPassword = sessionStorage.getItem('midiFlipAdmin') || '';
+
+    const loginBox = document.getElementById('login-box');
+    const dashboard = document.getElementById('admin-dashboard');
+    const loginForm = document.getElementById('login-form');
+    const loginError = document.getElementById('login-error');
+
+    document.getElementById('round-type').addEventListener('change', (e) => {
+      document.getElementById('midi-upload-group').style.display =
+        e.target.value === 'MIDI' ? 'block' : 'none';
+    });
+
+    async function unlock(pw) {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pw })
+      });
+      if (res.ok) {
+        savedPassword = pw;
+        sessionStorage.setItem('midiFlipAdmin', pw);
+        loginBox.style.display = 'none';
+        dashboard.style.display = 'block';
+        loadAdminData();
+      } else {
+        loginError.style.display = 'block';
+        loginError.textContent = 'Incorrect password.';
+      }
+    }
+
+    if (savedPassword) unlock(savedPassword);
+
+    loginForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      unlock(document.getElementById('admin-pass').value);
+    });
+
+    async function loadAdminData() {
+      const res = await fetch('/api/admin/all', {
+        headers: { 'x-admin-password': savedPassword },
+        cache: 'no-store'
+      });
+      const data = await res.json();
+
+      const cur = data.currentRound;
+      document.getElementById('active-type-badge').textContent = `${cur.type} ROUND`;
+      document.getElementById('active-round-info').innerHTML = `
+        <p><strong style="color:#fff;">${cur.roundLabel}: ${cur.title}</strong></p>
+        <p style="margin-top:8px;">${cur.description}</p>
+        <p style="margin-top:10px; font-size:0.82rem;">File: <code>${cur.midiName}</code> • BPM: ${cur.bpm}</p>
+      `;
+
+      const activeSubs = data.submissions.filter(sub => sub.roundId === cur.id);
+
+      const list = document.getElementById('submissions-list');
+      document.getElementById('inbox-heading').textContent = `${cur.roundLabel} Submissions Inbox`;
+      document.getElementById('sub-count').textContent = `${activeSubs.length} Submitted`;
+
+      if (activeSubs.length === 0) {
+        list.innerHTML = `<p style="color:var(--text-muted); font-size:0.88rem;">No student submissions for ${cur.roundLabel} yet.</p>`;
+        return;
+      }
+
+      list.innerHTML = activeSubs.map(sub => `
+        <div class="track-card" style="background: var(--panel-dark);">
+          <div class="track-meta">
+            <span class="badge">${sub.roundLabel}</span>
+            <span style="font-size:0.75rem; color:var(--text-muted);">${sub.dawUsed}</span>
+          </div>
+          <h3 class="track-title">${sub.trackTitle}</h3>
+          <p class="track-artist">By ${sub.studentName}</p>
+          ${sub.isFile
+            ? `<audio controls src="${sub.audioUrl}"></audio>`
+            : `<a href="${sub.audioUrl}" target="_blank" class="btn btn-full" style="margin-bottom:8px;">Open External Link</a>`
+          }
+          <div class="nav-row" style="margin-top:12px;">
+            <button class="btn ${sub.featured ? 'btn-primary' : ''}" onclick="toggleFeature('${sub.id}')">
+              ${sub.featured ? 'Visible on Archive' : 'Hidden from Archive'}
+            </button>
+            <button class="btn" onclick="deleteSub('${sub.id}')">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('new-round-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData();
+      formData.append('roundLabel', document.getElementById('round-label').value);
+      formData.append('title', document.getElementById('round-title').value);
+      formData.append('type', document.getElementById('round-type').value);
+      formData.append('bpm', document.getElementById('round-bpm').value);
+      formData.append('description', document.getElementById('round-desc').value);
+
+      const midiFile = document.getElementById('midi-file').files[0];
+      if (midiFile) formData.append('midiFile', midiFile);
+
+      const res = await fetch('/api/admin/new-round', {
+        method: 'POST',
+        headers: { 'x-admin-password': savedPassword },
+        body: formData
+      });
+
+      if (res.ok) {
+        const status = document.getElementById('round-status');
+        status.style.display = 'block';
+        status.textContent = 'New round published! Previous round and its submissions moved to Past Flips.';
+        e.target.reset();
+        document.getElementById('midi-upload-group').style.display = 'block';
+        loadAdminData();
+      }
+    });
+
+    async function toggleFeature(id) {
+      await fetch(`/api/admin/toggle-feature/${id}`, {
+        method: 'POST',
+        headers: { 'x-admin-password': savedPassword }
+      });
+      loadAdminData();
+    }
+
+    async function deleteSub(id) {
+      await fetch(`/api/admin/submission/${id}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-password': savedPassword }
+      });
+      loadAdminData();
+    }
+  </script>
+
+</body>
+</html>
